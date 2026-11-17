@@ -1635,6 +1635,17 @@ static bool can_map_at_level(paddr_t paddr, vaddr_t vaddr,
 			     size_t size_left, paddr_t block_size,
 			     struct tee_mmap_region *mm __maybe_unused)
 {
+	/*
+	 * Dynamic VA space is populated at runtime by
+	 * core_mmu_entry_to_finer_grained(), which only updates the base
+	 * table of the calling core. If a whole base-level entry of such a
+	 * region were left empty here, mappings added later in that range
+	 * would only be visible on one core. Split dynamic VA space down to
+	 * the pgdir level at boot so that all cores share the lower tables.
+	 */
+	if (core_mmu_is_dynamic_vaspace(mm) && block_size > CORE_MMU_PGDIR_SIZE)
+		return false;
+
 	/* VA and PA are aligned to block size at current level */
 	if ((vaddr | paddr) & (block_size - 1))
 		return false;
